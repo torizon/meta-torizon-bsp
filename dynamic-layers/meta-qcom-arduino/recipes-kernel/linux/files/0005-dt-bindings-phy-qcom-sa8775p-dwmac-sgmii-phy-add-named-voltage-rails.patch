@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mohd Ayaan Anwar <mohd.anwar@oss.qualcomm.com>
+Date: Tue, 4 Aug 2026 00:57:57 +0530
+Subject: [PATCH] dt-bindings: phy: qcom,sa8775p-dwmac-sgmii-phy: add named
+ voltage rails and deprecate phy-supply
+
+The Qualcomm SGMII SerDes PHY has two distinct voltage supply rails,
+vdda-0p9 and vdda-1p2. The binding incorrectly described only a single
+generic supply via 'phy-supply'.
+
+Deprecate 'phy-supply' and instead add two named supply properties. The
+0.9V rail draws a peak current of 46 mA and the 1.2V rail draws 15 mA.
+
+Fixes: 97b795125704 ("dt-bindings: phy: describe the Qualcomm SGMII PHY")
+Signed-off-by: Mohd Ayaan Anwar <mohd.anwar@oss.qualcomm.com>
+Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
+Reviewed-by: Manivannan Sadhasivam <manivannan.sadhasivam@oss.qualcomm.com>
+Link: https://patch.msgid.link/20260804-b4-sgmiieth_serdes_regulator-v2-1-c4bc688177dd@oss.qualcomm.com
+Signed-off-by: Vinod Koul <vkoul@kernel.org>
+(cherry picked from commit 3719850f1b70dd3f01173be830cb0a1d2bc03a4e)
+[leonardo.bornia: adapted to 6.18, where the binding already has
+ vdda-0p9-supply: only its description changes. The resulting file is
+ the same as in mainline.]
+Upstream-Status: Backport [3719850f1b70]
+Signed-off-by: Leonardo Bornia <leonardo.bornia@toradex.com>
+---
+ .../bindings/phy/qcom,sa8775p-dwmac-sgmii-phy.yaml |    9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/phy/qcom,sa8775p-dwmac-sgmii-phy.yaml b/Documentation/devicetree/bindings/phy/qcom,sa8775p-dwmac-sgmii-phy.yaml
+index 0a1330b91..e573abcb9 100644
+--- a/Documentation/devicetree/bindings/phy/qcom,sa8775p-dwmac-sgmii-phy.yaml
++++ b/Documentation/devicetree/bindings/phy/qcom,sa8775p-dwmac-sgmii-phy.yaml
+@@ -35,10 +35,17 @@ properties:
+   phy-supply:
+     description:
+       Phandle to a regulator that provides power to the PHY.
++    deprecated: true
+ 
+   vdda-0p9-supply:
+     description:
+-      Phandle to a 0.9V regulator supply to the PHY.
++      Phandle to a 0.9V regulator supply to the PHY, which draws a peak
++      current of 46 mA.
++
++  vdda-1p2-supply:
++    description:
++      Phandle to a 1.2V regulator supply to the PHY, which draws a peak
++      current of 15 mA.
+ 
+   "#phy-cells":
+     const: 0
