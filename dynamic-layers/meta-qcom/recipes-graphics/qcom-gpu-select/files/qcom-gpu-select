@@ -1,0 +1,17 @@
+#!/bin/sh
+# Select the driver of the Adreno GPU on Qualcomm machines.
+#   mesa: upstream msm DRM driver, used by Mesa (freedreno/turnip/rusticl). Default.
+#   kgsl: Qualcomm KGSL driver, used by the proprietary Adreno user space in containers.
+# The choice lives in /etc, so it is kept across OTA updates. Takes effect at the next boot.
+set -e
+CONF=/etc/modprobe.d/qcom-gpu-kgsl.conf
+TEMPLATE=/usr/share/qcom-gpu-select/qcom-gpu-kgsl.conf
+current() {
+	[ -e /dev/kgsl-3d0 ] && echo kgsl || echo mesa
+}
+case "$1" in
+kgsl) install -m 0644 "$TEMPLATE" "$CONF"; echo "KGSL selected; reboot to apply." ;;
+mesa) rm -f "$CONF"; echo "Mesa (msm) selected; reboot to apply." ;;
+status|"") printf "running: %s, next boot: %s\n" "$(current)" "$([ -e "$CONF" ] && echo kgsl || echo mesa)" ;;
+*) echo "usage: $0 [kgsl|mesa|status]" >&2; exit 1 ;;
+esac

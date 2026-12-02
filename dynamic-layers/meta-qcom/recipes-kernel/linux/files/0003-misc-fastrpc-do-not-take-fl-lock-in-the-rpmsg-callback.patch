@@ -1,0 +1,74 @@
+From 0474e0d775571e6762ca15afbd8b3f5420374dbe Mon Sep 17 00:00:00 2001
+From: Stefano Viola <stefano.viola@toradex.com>
+Date: Fri, 16 Oct 2026 11:31:41 +0200
+Subject: [PATCH] misc: fastrpc: do not take fl->lock in the rpmsg callback
+
+Proposed fix for v3 of "misc: fastrpc: fix context leak and hang on
+signal-interrupted invoke": fastrpc_context_schedule_put_work() takes
+fl->lock with spin_lock() and is called from fastrpc_rpmsg_callback(),
+which runs in hard interrupt context (glink smem IRQ handler), while
+every other fl->lock user takes it with interrupts enabled. A DSP
+response arriving on a CPU that holds fl->lock spins forever with
+interrupts disabled. Seen on an Arduino VENTUNO Q (QCS8300): killing a
+Genie LLM runner mid-invoke stalls CPU 0 (RCU stall, RPMh and eMMC
+interrupts pending but never handled) within a few kill/restart rounds.
+
+Make the put_work_scheduled flag an atomic bit and use test_and_set_bit()
+in both places that schedule put_work, so no lock is needed.
+
+Upstream-Status: Pending [proposed fix for v3, to be posted on its thread]
+Signed-off-by: Stefano Viola <stefano.viola@toradex.com>
+---
+ drivers/misc/fastrpc.c | 22 ++++++++--------------
+ 1 file changed, 8 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/misc/fastrpc.c b/drivers/misc/fastrpc.c
+index 668d4ed79bf0..cb9c80edc0c5 100644
+--- a/drivers/misc/fastrpc.c
++++ b/drivers/misc/fastrpc.c
+@@ -259,8 +259,8 @@ struct fastrpc_invoke_ctx {
+ 	bool is_work_done;
+ 	/* process updates poll memory instead of glink response */
+ 	bool is_polled;
+-	/* set once put_work has been scheduled for this ctx, guarded by fl->lock */
+-	bool put_work_scheduled;
++	/* bit 0 set once put_work has been scheduled for this ctx */
++	unsigned long put_work_scheduled;
+ 	struct kref refcount;
+ 	struct list_head node; /* list of ctxs */
+ 	struct completion work;
+@@ -617,14 +617,11 @@ static void fastrpc_context_put_wq(struct work_struct *work)
+ /* Ensures put_work is scheduled at most once per ctx; racing callers may both try. */
+ static void fastrpc_context_schedule_put_work(struct fastrpc_invoke_ctx *ctx)
+ {
+-	bool do_schedule;
+-
+-	spin_lock(&ctx->fl->lock);
+-	do_schedule = !ctx->put_work_scheduled;
+-	ctx->put_work_scheduled = true;
+-	spin_unlock(&ctx->fl->lock);
+-
+-	if (do_schedule)
++	/*
++	 * Called from the rpmsg callback, in interrupt context: no fl->lock here,
++	 * it is taken with interrupts enabled elsewhere.
++	 */
++	if (!test_and_set_bit(0, &ctx->put_work_scheduled))
+ 		schedule_work(&ctx->put_work);
+ }
+ 
+@@ -2823,10 +2820,7 @@ static void fastrpc_notify_users(struct fastrpc_user *user)
+ 	list_for_each_entry(ctx, &user->interrupted, node) {
+ 		ctx->retval = -EPIPE;
+ 		complete(&ctx->work);
+-		if (!ctx->put_work_scheduled) {
+-			ctx->put_work_scheduled = true;
+-			schedule_work(&ctx->put_work);
+-		}
++		fastrpc_context_schedule_put_work(ctx);
+ 	}
+ 	spin_unlock(&user->lock);
+ }
+-- 
+2.43.0
+
