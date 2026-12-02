@@ -23,5 +23,3 @@ do_install:append () {
     install -d ${D}${bindir}
     install -m 0755 ${S}/toradex-net-rename.sh ${D}${bindir}/
 }
-
-RDEPENDS:${PN} += "bash"
