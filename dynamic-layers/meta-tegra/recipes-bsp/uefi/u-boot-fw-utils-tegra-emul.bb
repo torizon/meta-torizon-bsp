@@ -20,7 +20,7 @@ SRC_URI = "\
 PROVIDES += "u-boot-fw-utils"
 RPROVIDES:${PN} += "u-boot-fw-utils"
 
-RDEPENDS:${PN} += " bash efivar e2fsprogs tegra-redundant-boot-base"
+RDEPENDS:${PN} += " efivar e2fsprogs tegra-redundant-boot-base"
 
 S = "${UNPACKDIR}"
 
