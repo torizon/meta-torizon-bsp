@@ -1,7 +1,10 @@
-#!/bin/bash
+#!/bin/sh
+# shellcheck shell=sh
+# Note: '[ $? ... ]' checks and the 'return' after 'die' are kept as in the original bash implementation.
+# shellcheck disable=SC3043,SC2181,SC2317
 
-shopt -s expand_aliases
-source "/usr/bin/common_actions.sh"
+# shellcheck source=common_actions.sh
+. "/usr/bin/common_actions.sh"
 
 # Avoid being interrupted by systemd since operations here are supposed to be critical.
 trap '' TERM
@@ -21,16 +24,14 @@ LOG_VARS="${FUSE_LOG_VARS:-0}"
 LOG_DIR="/var/lib/rollback-manager"
 LOG_FILE="${LOG_DIR}/fuse-update.log"
 
-set -o pipefail
-
 # External programs:
-req_program "/usr/bin/cat"         && alias CAT="$_"
-req_program "/usr/bin/dirname"     && alias DIRNAME="$_"
-req_program "/usr/bin/fw_printenv" && alias FW_PRINTENV="$_"
-req_program "/usr/bin/fw_setenv"   && alias FW_SETENV="$_"
-req_program "/usr/bin/sed"         && alias SED="$_"
-req_program "/usr/sbin/reboot"     && alias REBOOT="$_"
-req_program "/usr/bin/wc"          && alias WC="$_"
+req_program "/usr/bin/cat"         && alias CAT="/usr/bin/cat"
+req_program "/usr/bin/dirname"     && alias DIRNAME="/usr/bin/dirname"
+req_program "/usr/bin/fw_printenv" && alias FW_PRINTENV="/usr/bin/fw_printenv"
+req_program "/usr/bin/fw_setenv"   && alias FW_SETENV="/usr/bin/fw_setenv"
+req_program "/usr/bin/sed"         && alias SED="/usr/bin/sed"
+req_program "/usr/sbin/reboot"     && alias REBOOT="/usr/sbin/reboot"
+req_program "/usr/bin/wc"          && alias WC="/usr/bin/wc"
 
 # Returns the expected number of secure boot fuses based on the type of device
 get_fuse_num() {
@@ -55,7 +56,7 @@ get_fuse_num() {
 
 # Validates whether the given yaml file has the expected required fields
 validate_yaml() {
-    local exp_fuse_num=$1
+    local exp_fuse_num="$1"
 
     local found_fuse_num
     found_fuse_num=$(CAT "${SECONDARY_FIRMWARE_PATH}" 2>/dev/null | SED -n -e "s/^.*fuse-val.*://p" | WC -l)
@@ -82,15 +83,17 @@ parse_fuse_vals() {
 
     local fuse_vals val i
 
-    for ((i=1; i<=fuse_num; i++)); do
-        val=$(CAT "${SECONDARY_FIRMWARE_PATH}" 2>/dev/null | SED -n -e "s/^.*fuse-val${i}: \(0x[0-9a-fA-F]\+\)$/\1/p")
+    i=1
+    while [ "$i" -le "$fuse_num" ]; do
+        val=$(CAT "${SECONDARY_FIRMWARE_PATH}" 2>/dev/null | SED -n -e "s/^.*fuse-val${i}: \(0x[0-9a-fA-F]\{1,\}\)$/\1/p")
         [ -n "$val" ] || die "Unable to parse fuse-val$i"
         log "Parsed fuse-val$i: $val"
         fuse_vals="${fuse_vals} ${val}"
+        i=$((i + 1))
     done
 
     # Remove unneeded space character in front of first value
-    echo "${fuse_vals:1}"
+    printf '%s\n' "${fuse_vals#?}"
     return 0
 }
 
@@ -114,7 +117,7 @@ parse_fuse_close() {
         return 1
     fi
 
-    echo "$close"
+    printf '%s\n' "$close"
     return 0
 }
 
@@ -129,22 +132,28 @@ clear_uboot_vars() {
 # Attempt to construct valid yaml based on information in U-Boot
 create_yaml_content() {
     local fuse_num
-    fuse_num=$(get_fuse_num)
+    # Note: a "die" inside get_fuse_num() is propagated here (this was done by the
+    #       ERR trap in the former bash implementation).
+    fuse_num=$(get_fuse_num) || _exit_handler "$?"
 
     local fuse_val i
-    for ((i=1; i<=fuse_num; i++)); do
-        fuse_val=$(FW_PRINTENV fuse_val_${i} | SED -Ee "s/\s*fuse_val_${i}=(.*)$/\1/")
+    local fuse_val_1 fuse_val_2 fuse_val_3 fuse_val_4 fuse_val_5 fuse_val_6 fuse_val_7 fuse_val_8
+    local fuse_val_9 fuse_val_10 fuse_val_11 fuse_val_12 fuse_val_13 fuse_val_14 fuse_val_15 fuse_val_16
+    i=1
+    while [ "$i" -le "$fuse_num" ]; do
+        fuse_val=$(FW_PRINTENV "fuse_val_${i}" | SED -Ee "s/[[:space:]]*fuse_val_${i}=(.*)$/\1/")
         if [ -z "$fuse_val" ]; then
             log "No value found for fuse_val_${i}, defaulting to 0x0"
-            local fuse_val_${i}="0x0"
+            eval "fuse_val_${i}=\"0x0\""
         else
             log "Value for fuse index ${i} is currently: $fuse_val"
-            local fuse_val_${i}="$fuse_val"
+            eval "fuse_val_${i}=\"\$fuse_val\""
         fi
+        i=$((i + 1))
     done
 
     local fuse_close
-    fuse_close=$(FW_PRINTENV fuse_val_close | SED -Ee "s/\s*fuse_val_close=(.*)$/\1/")
+    fuse_close=$(FW_PRINTENV fuse_val_close | SED -Ee "s/[[:space:]]*fuse_val_close=(.*)$/\1/")
     if [ "$fuse_close" = 0 ]; then
         log "Device is currently open"
         local prog_close="false"
@@ -157,6 +166,7 @@ create_yaml_content() {
         local prog_close="false"
     fi
 
+    # shellcheck disable=SC2154
 cat << EOF > "$SECONDARY_FIRMWARE_PATH"
 fuses:
   fuse-close: $prog_close
@@ -263,7 +273,7 @@ do_complete_install() {
     check_install_vars
 
     local fuse_status
-    fuse_status=$(FW_PRINTENV fuse_status | SED -Ee 's/\s*fuse_status=(.*)$/\1/')
+    fuse_status=$(FW_PRINTENV fuse_status | SED -Ee 's/[[:space:]]*fuse_status=(.*)$/\1/')
 
     case "$fuse_status" in
         pending|need-reboot)
