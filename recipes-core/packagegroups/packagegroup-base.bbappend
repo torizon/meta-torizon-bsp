@@ -1,5 +1,5 @@
 RDEPENDS:packagegroup-base-wifi:append:tdx = " \
-    mwifiexap \
+    mwifiex-uap \
 "
 
 RDEPENDS:packagegroup-base-wifi:append:apalis-imx8 = " \
