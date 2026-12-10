@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Leonardo Bornia <leonardo.bornia@toradex.com>
+Date: Wed, 18 Nov 2026 10:50:18 -0300
+Subject: [PATCH] arm64: dts: qcom: monaco-monza-som: supply both SerDes rails
+
+The Ethernet SerDes has a 0.9 V (vreg_l4a) and a 1.2 V (vreg_l5a)
+supply. The SoM only gives it vreg_l5a through phy-supply, so nothing
+in Linux keeps vreg_l4a on for the SerDes: the first SerDes
+initialization works on the rail the boot firmware left on, and every
+later one (ip link down/up, the TX watchdog reset after a link change)
+times out on QSERDES_COM_C_READY_STATUS until a reboot.
+
+Name both rails with the vdda-0p9/vdda-1p2 supplies the SerDes PHY
+driver votes for, as qcs8300-ride does in mainline.
+
+Upstream-Status: Pending
+Signed-off-by: Leonardo Bornia <leonardo.bornia@toradex.com>
+---
+ arch/arm64/boot/dts/qcom/monaco-monza-som.dtsi |    3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/monaco-monza-som.dtsi b/arch/arm64/boot/dts/qcom/monaco-monza-som.dtsi
+index 9b5ed5593..143c6e87d 100644
+--- a/arch/arm64/boot/dts/qcom/monaco-monza-som.dtsi
++++ b/arch/arm64/boot/dts/qcom/monaco-monza-som.dtsi
+@@ -284,7 +284,8 @@ &sdhc_1 {
+ 
+ /* Ethernet/SGMII */
+ &serdes0 {
+-	phy-supply = <&vreg_l5a>;
++	vdda-0p9-supply = <&vreg_l4a>;
++	vdda-1p2-supply = <&vreg_l5a>;
+ 
+ 	status = "okay";
+ };
