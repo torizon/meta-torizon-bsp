@@ -6,6 +6,20 @@ SRC_URI:append:qcom = " file://torizon.cfg"
 SRC_URI:append:qcom:cfs-support = " file://composefs.cfg"
 SRC_URI:append:qcom:cfs-signed = " file://composefs-fsverity.cfg"
 
+# A process killed in the middle of a FastRPC invoke (a container removed with
+# docker rm -f, or one hit by the OOM killer) leaks its fastrpc user and its
+# NPU mappings until the DSP restarts: later clients fail to allocate buffers.
+# linux-qcom 6.18 carries v1 of the upstream fix, which does not cover this
+# case: replace it with v3 (submitted, not merged yet) and a fix for a deadlock
+# that v3 adds (fl->lock taken from the hard IRQ rpmsg callback). The patches
+# are for linux-qcom only, not for linux-qcom-next.
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+SRC_URI:append:qcom:pn-linux-qcom = " \
+    file://0001-Revert-misc-fastrpc-fix-context-leak-and-hang-on-signal-interrupted-invoke-v1.patch \
+    file://0002-misc-fastrpc-fix-context-leak-and-hang-on-signal-interrupted-invoke-v3.patch \
+    file://0003-misc-fastrpc-do-not-take-fl-lock-in-the-rpmsg-callback.patch \
+"
+
 # linux-qcom checks the kernel out without a branch on purpose (meta-qcom
 # ef0de951: the Qualcomm kernel branches are rewritten at every tag, so the
 # recipes pin tagged commits with nobranch=1). The deploy step of
