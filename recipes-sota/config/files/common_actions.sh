@@ -1,4 +1,15 @@
-#!/bin/bash
+#!/bin/sh
+# shellcheck shell=sh
+#
+# Common functions for the aktualizr action handlers; this file is sourced by
+# them and is written for a POSIX shell (dash, busybox ash, zsh in sh mode).
+#
+# 'local' is not specified by POSIX but is supported by all target shells.
+# Several call sites rely on 'local x=$(cmd)' returning the status of 'local'
+# (i.e. 0) instead of the status of 'cmd' so do not split those assignments.
+# All the target shells (dash, busybox ash, zsh) treat 'local x=$(cmd)' as an
+# assignment (no word splitting), hence SC2046 is disabled.
+# shellcheck disable=SC3043,SC2155,SC2046,SC2034
 
 REBOOT_SENTINEL_FILE="/run/need-reboot"
 
@@ -9,14 +20,39 @@ REBOOT_SENTINEL_FILE="/run/need-reboot"
 # _die: Exit script even from subshells while not evaluating the "die" handler.
 # die:  Exit script even from subshells while evaluating "die" handler.
 # before_dying: Define expression to evaluate when before dying.
+#
+# A "die" in the top-level shell evaluates the handler set by "before_dying"
+# (if any) and exits with its exit code; a "die" in a subshell (e.g. inside a
+# command substitution) exits that subshell with code 112, which the caller
+# may propagate explicitly with '|| _exit_handler "$?"'.
 
 _die_handler=''
+
+# Return success if running in the top-level shell (not in a subshell). This is
+# done by comparing $$ with the PID of the current process which is read by the
+# shell itself (no fork) from /proc/self/stat.
+_in_top_level_shell() {
+    local _cur_pid='' _rest=''
+    { read -r _cur_pid _rest < /proc/self/stat; } 2>/dev/null
+    if [ -z "$_cur_pid" ]; then
+        # Fallback (/proc not available): the parent of a process exec'ed from
+        # a subshell of the current shell is the current shell.
+        _cur_pid=$(exec /bin/sh -c 'echo "$PPID"')
+    fi
+    [ "$_cur_pid" = "$$" ]
+}
+
+# Replacement for bash's "set -E; trap _exit_handler ERR": call it explicitly
+# as 'var=$(func) || _exit_handler "$?"' where a "die" inside the command
+# substitution must be propagated to the current shell.
+#
+# $1: exit code of a failed command (default: $?).
 _exit_handler() {
-    local ec=$?
+    local ec="${1:-$?}"
     if [ "$ec" -eq 113 ]; then
         exit "$ec"
-    elif [ "$ec" -ge 64 -a "$ec" -le 112 ]; then
-        if [ "$$" -eq "$BASHPID" -a -n "$_die_handler" ]; then
+    elif [ "$ec" -ge 64 ] && [ "$ec" -le 112 ]; then
+        if _in_top_level_shell && [ -n "$_die_handler" ]; then
             # This is the top-level shell (run it and use its exit code).
             eval "$_die_handler"
             exit "$?"
@@ -24,13 +60,13 @@ _exit_handler() {
         # Any exit code in the "user-defined" range propagates to the parent shell.
         exit "$ec"
     fi
+    return "$ec"
 }
-set -E; trap '_exit_handler' ERR
 
 _die() { exit 113; }
 die() {
-    log "FATAL: $@"
-    if [ "$$" -eq "$BASHPID" -a -n "$_die_handler" ]; then
+    log "FATAL: $*"
+    if _in_top_level_shell && [ -n "$_die_handler" ]; then
         # This is the top-level shell (run it and use its exit code).
         eval "$_die_handler"
         exit "$?"
@@ -48,10 +84,13 @@ req_program() {
 }
 
 # External common programs:
-req_program "/usr/bin/date"        && alias DATE="$_"
-req_program "/usr/bin/mkdir"       && alias MKDIR="$_"
-req_program "/usr/bin/sha256sum"   && alias SHA256SUM="$_"
-req_program "/usr/bin/touch"       && alias TOUCH="$_"
+# Note: aliases must be defined before the functions using them are defined
+# (some shells expand aliases inside $(...) when the function is defined).
+req_program "/usr/bin/date"        && alias DATE="/usr/bin/date"
+req_program "/usr/bin/mkdir"       && alias MKDIR="/usr/bin/mkdir"
+req_program "/usr/bin/sed"         && alias SED="/usr/bin/sed"
+req_program "/usr/bin/sha256sum"   && alias SHA256SUM="/usr/bin/sha256sum"
+req_program "/usr/bin/touch"       && alias TOUCH="/usr/bin/touch"
 
 # ---
 # Basic logging infrastructure initialization.
@@ -70,7 +109,7 @@ prep_log_or_abort() {
 
 log() {
     if [ "$LOG_ENABLED" = "1" ]; then
-        echo "$(DATE '+%Y/%m/%d-%H:%M%S') $@" >>$LOG_FILE
+        printf '%s\n' "$(DATE '+%Y/%m/%d-%H:%M%S') $*" >>"$LOG_FILE"
     fi
 }
 
@@ -78,18 +117,19 @@ log_action() {
     if [ "$LOG_ENABLED" = "1" ]; then
        (echo ""
         echo "---"
-        echo "Date: $(DATE)"
-        echo "Event: $1"
-        shift
+        printf '%s\n' "Date: $(DATE)"
+        printf '%s\n' "Event: $1"
+        # Note: 'shift' without arguments is a fatal error in some shells (e.g. dash).
+        [ $# -gt 0 ] && shift
         echo "---"
         [ $# -ne 0 ] && echo "Extra parameters:"
         for parm in "$@"; do
-            echo "- $parm"
+            printf '%s\n' "- $parm"
         done
         if [ "$LOG_VARS" = "1" ]; then
             echo "Environment variables:"
             env
-        fi) >>$LOG_FILE
+        fi) >>"$LOG_FILE"
     fi
 }
 
@@ -100,9 +140,9 @@ log_action() {
 get_file_sha256() {
     local fname="$1"
     [ -r "$fname" ] || die "Cannot read $fname"
-    local sha256=$(SHA256SUM "$fname" | SED -Ene 's/^\s*([0-9a-f]{64})\s*.*$/\1/p')
+    local sha256=$(SHA256SUM "$fname" | SED -Ene 's/^[[:space:]]*([0-9a-f]{64})[[:space:]]*.*$/\1/p')
     [ -n "$sha256" ] || die "Cannot determine $fname's sha256"
-    echo "$sha256"
+    printf '%s\n' "$sha256"
     return 0
 }
 
@@ -113,7 +153,7 @@ check_target_sha256() {
         log "Firmware file passed SHA-256 check"
         return 0
     fi
-    die "SHA-256 mismatch for $SECONDARY_FIRMWARE_PATH (actual: ${real_sha256:0:12}..., exp.: ${exp_sha256:0:12}...)"
+    die "SHA-256 mismatch for $SECONDARY_FIRMWARE_PATH (actual: $(printf '%.12s' "$real_sha256")..., exp.: $(printf '%.12s' "$exp_sha256")...)"
 }
 
 check_install_vars() {
@@ -124,7 +164,7 @@ check_install_vars() {
 
 on_install_failed() {
     if [ "$LOG_ENABLED" = "1" ]; then
-        echo '{"status": "failed", "message": "action failed; check log at '$LOG_FILE'"}'
+        echo '{"status": "failed", "message": "action failed; check log at '"$LOG_FILE"'"}'
     else
         echo '{"status": "failed", "message": "action failed; enable log to see more"}'
     fi
