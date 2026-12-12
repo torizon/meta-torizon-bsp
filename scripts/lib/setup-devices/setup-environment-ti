@@ -147,6 +147,7 @@ if tdx_needs_once conf/bblayers.conf; then
 BBLAYERS += "\${OEROOT}/sources/meta-torizon-bsp"
 BBLAYERS += "\${OEROOT}/sources/meta-torizon"
 BBLAYERS += "\${OEROOT}/sources/meta-updater"
+BBLAYERS += "\${OEROOT}/sources/meta-lts-mixins-rust"
 
 OEROOT := "\${@os.path.abspath(os.path.dirname(d.getVar('FILE', True)))}/../.."
 EOF

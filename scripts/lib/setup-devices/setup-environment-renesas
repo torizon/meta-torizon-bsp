@@ -45,6 +45,7 @@ BBLAYERS += "\${TOPDIR}/../work/meta-torizon-bsp"
 BBLAYERS += "\${TOPDIR}/../work/meta-torizon"
 # Torizon deps
 BBLAYERS += "\${TOPDIR}/../work/meta-updater"
+BBLAYERS += "\${TOPDIR}/../work/meta-lts-mixins-rust"
 BBLAYERS += "\${TOPDIR}/../work/meta-virtualization"
 # meta-updater and meta-virtualization deps
 BBLAYERS += "\${TOPDIR}/../work/meta-openembedded/meta-filesystems"
