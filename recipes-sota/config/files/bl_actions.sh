@@ -1,7 +1,12 @@
-#!/bin/bash
+#!/bin/sh
+# shellcheck shell=sh
+#
+# Note: 'local x=$(cmd)' is used on purpose (see common_actions.sh).
+# Note: '[ $? ... ]' checks are kept as in the original bash implementation.
+# shellcheck disable=SC3043,SC2155,SC2046,SC2181
 
-shopt -s expand_aliases
-source "/usr/bin/common_actions.sh"
+# shellcheck source=common_actions.sh
+. "/usr/bin/common_actions.sh"
 
 # Avoid being interrupted by systemd since operations here are supposed to be critical.
 trap '' TERM
@@ -22,21 +27,19 @@ LOG_VARS="${BL_LOG_VARS:-0}"
 LOG_DIR="/var/lib/rollback-manager"
 LOG_FILE="${LOG_DIR}/bootloader-update.log"
 
-set -o pipefail
-
 # External programs:
-req_program "/usr/bin/cat"         && alias CAT="$_"
-req_program "/usr/bin/dd"          && alias DD="$_"
-req_program "/usr/bin/fw_printenv" && alias FW_PRINTENV="$_"
-req_program "/usr/bin/fw_setenv"   && alias FW_SETENV="$_"
-req_program "/usr/bin/jq"          && alias JQ="$_"
-req_program "/usr/bin/lsblk"       && alias LSBLK="$_"
-req_program "/usr/bin/mmc"         && alias MMC="$_"
-req_program "/usr/bin/rm"          && alias RM="$_"
-req_program "/usr/bin/sed"         && alias SED="$_"
-req_program "/usr/sbin/reboot"     && alias REBOOT="$_"
-req_program "/usr/bin/stat"        && alias STAT="$_"
-req_program "/usr/bin/tr"          && alias TR="$_"
+req_program "/usr/bin/cat"         && alias CAT="/usr/bin/cat"
+req_program "/usr/bin/dd"          && alias DD="/usr/bin/dd"
+req_program "/usr/bin/fw_printenv" && alias FW_PRINTENV="/usr/bin/fw_printenv"
+req_program "/usr/bin/fw_setenv"   && alias FW_SETENV="/usr/bin/fw_setenv"
+req_program "/usr/bin/jq"          && alias JQ="/usr/bin/jq"
+req_program "/usr/bin/lsblk"       && alias LSBLK="/usr/bin/lsblk"
+req_program "/usr/bin/mmc"         && alias MMC="/usr/bin/mmc"
+req_program "/usr/bin/rm"          && alias RM="/usr/bin/rm"
+req_program "/usr/bin/sed"         && alias SED="/usr/bin/sed"
+req_program "/usr/sbin/reboot"     && alias REBOOT="/usr/sbin/reboot"
+req_program "/usr/bin/stat"        && alias STAT="/usr/bin/stat"
+req_program "/usr/bin/tr"          && alias TR="/usr/bin/tr"
 
 maybe_run() {
     if [ "$DRY_RUN" = "1" ]; then
@@ -45,6 +48,7 @@ maybe_run() {
     else
         log "RUN:" "$@"
     fi
+    # shellcheck disable=SC2294 # arguments are evaluated on purpose
     eval "$@"
 }
 
@@ -54,11 +58,11 @@ get_emmc_dev() {
     if [ ! -e "$otaroot" ]; then
         die "Cannot find OTA root partition!"
     fi
-    local devname="$(LSBLK -ndo pkname $otaroot)"
+    local devname="$(LSBLK -ndo pkname "$otaroot")"
     if [ ! -b "/dev/$devname" ]; then
         die "Cannot determine eMMC device for bootloader"
     fi
-    echo "$devname"
+    printf '%s\n' "$devname"
     return 0
 }
 
@@ -66,11 +70,11 @@ get_emmc_dev() {
 # output: Current partition (integer as string: 1, 2)
 get_emmc_active_partnum() {
     local devname="/dev/$1"
-    local actpart=$(MMC extcsd read "$devname" | SED -Ene 's/^\s*boot partition\s*([0-9]+)\s*enabled.*$/\1/ip')
+    local actpart=$(MMC extcsd read "$devname" | SED -Ene 's/^[[:space:]]*boot partition[[:space:]]*([0-9]+)[[:space:]]*enabled.*$/\1/ip')
     if [ -z "$actpart" ]; then
         die "Cannot determine active partition on device $devname"
     fi
-    echo "$actpart"
+    printf '%s\n' "$actpart"
     return 0
 }
 
@@ -98,9 +102,9 @@ get_emmc_other_partnum() {
 }
 
 get_prev_csdpart() {
-    local prev_csdpart=$(FW_PRINTENV bl_prev_csdpart | SED -Ee 's/\s*bl_prev_csdpart=(.*)$/\1/')
-    [ "$prev_csdpart" = "1" -o "$prev_csdpart" = "2" ] || die "Cannot determine previous partition from CSD"
-    echo "$prev_csdpart"
+    local prev_csdpart=$(FW_PRINTENV bl_prev_csdpart | SED -Ee 's/[[:space:]]*bl_prev_csdpart=(.*)$/\1/')
+    { [ "$prev_csdpart" = "1" ] || [ "$prev_csdpart" = "2" ]; } || die "Cannot determine previous partition from CSD"
+    printf '%s\n' "$prev_csdpart"
     return 0
 }
 
@@ -116,7 +120,7 @@ get_bootpart() {
     else
         die "Bad partition number passed to get_bootpart ($partnum)"
     fi
-    echo "${1}boot${partidx}"
+    printf '%s\n' "${1}boot${partidx}"
     return 0
 }
 
@@ -124,21 +128,21 @@ get_bootpart() {
 get_bl_cur_version() {
     local src="/proc/device-tree/chosen/u-boot,version"
     local ver=$(CAT "$src" 2>/dev/null | TR -d '\0')
-    echo "$ver"
+    printf '%s\n' "$ver"
     return 0
 }
 
 get_bl_new_version() {
     # Primary source of information: field 'bootloader.dtVersion'
-    local dt_version=$(echo "$SECONDARY_CUSTOM_METADATA" | JQ -r '.bootloader.dtVersion' 2>/dev/null)
-    if [ $? -eq 0 -a "$dt_version" != "null" ]; then
-        echo "$dt_version"
+    local dt_version=$(printf '%s\n' "$SECONDARY_CUSTOM_METADATA" | JQ -r '.bootloader.dtVersion' 2>/dev/null)
+    if [ $? -eq 0 ] && [ "$dt_version" != "null" ]; then
+        printf '%s\n' "$dt_version"
         return 0
     fi
     # Secondary source of information: field 'version'
-    local pkg_version=$(echo "$SECONDARY_CUSTOM_METADATA" | JQ -r '.version' 2>/dev/null)
-    if [ $? -eq 0 -a "$pkg_version" != "null" ]; then
-        echo "$pkg_version"
+    local pkg_version=$(printf '%s\n' "$SECONDARY_CUSTOM_METADATA" | JQ -r '.version' 2>/dev/null)
+    if [ $? -eq 0 ] && [ "$pkg_version" != "null" ]; then
+        printf '%s\n' "$pkg_version"
         return 0
     fi
     # Something wrong with the metadata.
@@ -148,16 +152,19 @@ get_bl_new_version() {
 get_dd_options() {
     # Primary source of information: field 'bootloader.ddOptions'
     local dd_deflt="$1"
-    local dd_opts0=$(echo "$SECONDARY_CUSTOM_METADATA" | JQ -r '.bootloader.ddOptions' 2>/dev/null)
-    if [ $? -eq 0 -a "$dd_opts0" != "null" ]; then
-        if [ "${dd_opts0:0:1}" = "!" ]; then
-            # If string starts with an exclamation mark use it as is (ignore defaults).
-            echo "${dd_opts0:1}"
-            return 0
-        else
-            echo "${dd_opts0} ${dd_deflt}"
-            return 0
-        fi
+    local dd_opts0=$(printf '%s\n' "$SECONDARY_CUSTOM_METADATA" | JQ -r '.bootloader.ddOptions' 2>/dev/null)
+    if [ $? -eq 0 ] && [ "$dd_opts0" != "null" ]; then
+        case "$dd_opts0" in
+            '!'*)
+                # If string starts with an exclamation mark use it as is (ignore defaults).
+                printf '%s\n' "${dd_opts0#?}"
+                return 0
+                ;;
+            *)
+                printf '%s\n' "${dd_opts0} ${dd_deflt}"
+                return 0
+                ;;
+        esac
     fi
     # Something wrong with the metadata.
     die "Cannot determine dd options for writing"
@@ -165,15 +172,16 @@ get_dd_options() {
 
 conv_dd_options() {
     # TODO: Review: currently we only take 'seek' an convert it into 'skip'.
-    echo "$1" | SED -Ee 's/.*\bseek=([0-9]+).*/skip=\1/'
+    # Note: '\b' is a GNU extension; match 'seek' at the start or after a non-word char instead.
+    printf '%s\n' "$1" | SED -Ee 's/^(.*[^[:alnum:]_])?seek=([0-9]+).*/skip=\2/'
 }
 
 get_file_size() {
     local fname="$1"
     [ -r "$fname" ] || die "Cannot read $fname"
-    local fsize=$(STAT -c "%s" $fname)
+    local fsize=$(STAT -c "%s" "$fname")
     [ -n "$fsize" ] || die "Cannot determine $fname's size"
-    echo "$fsize"
+    printf '%s\n' "$fsize"
     return 0
 }
 
@@ -197,46 +205,55 @@ clean_uboot_vars() {
 # Result: Script to set all environment (written to file defined by $1).
 #
 create_setenv_script_from_embedded() {
-    local out_script=${1:?Output script must be specified}
-    local env_reset=$(echo "$SECONDARY_CUSTOM_METADATA" |
+    local out_script="${1:?Output script must be specified}"
+    local env_reset=$(printf '%s\n' "$SECONDARY_CUSTOM_METADATA" |
                       JQ -r '.bootloader.env.resetOnUpdate' 2>/dev/null)
-    local env_offset=$(echo "$SECONDARY_CUSTOM_METADATA" |
+    local env_offset=$(printf '%s\n' "$SECONDARY_CUSTOM_METADATA" |
                        JQ -r '.bootloader.env.embeddedOffset' 2>/dev/null)
-    local env_size=$(echo "$SECONDARY_CUSTOM_METADATA" |
+    local env_size=$(printf '%s\n' "$SECONDARY_CUSTOM_METADATA" |
                      JQ -r '.bootloader.env.embeddedSize' 2>/dev/null)
 
     log "Create setenv script: envReset=$env_reset, envOffset=$env_offset, envSize=$env_size"
 
-    if [ "$env_reset" = "true" -a "$env_offset" -gt 0 -a "$env_size" -gt 0 ] 2>/dev/null; then
+    if [ "$env_reset" = "true" ] && [ "$env_offset" -gt 0 ] 2>/dev/null &&
+       [ "$env_size" -gt 0 ] 2>/dev/null; then
         # Conditions to reset the environment look good.
 
         # Extract environment from binary; save into separate file so that if we can't
         # get the new environment we don't clear the previous one either for increased
         # robustness.
-        DD if="$SECONDARY_FIRMWARE_PATH" \
-           iflag="skip_bytes,count_bytes" \
-           skip="${env_offset}" count="${env_size}" 2>/dev/null \
-           | TR '\000' '\n' > "${out_script}.new"
-        if [ $? -ne 0 ]; then
+        # Note: the exit status of the first command of each pipeline is passed through fd 3 in
+        #       order to detect a failure in any part of the pipeline (like 'set -o pipefail').
+        local pipe_res1 pipe_res2
+        pipe_res1=$({ { DD if="$SECONDARY_FIRMWARE_PATH" \
+                           iflag="skip_bytes,count_bytes" \
+                           skip="${env_offset}" count="${env_size}" 2>/dev/null
+                        echo "$?" >&3; } \
+                      | TR '\000' '\n' > "${out_script}.new"; } 3>&1)
+        pipe_res2="$?"
+        if [ "$pipe_res1" -ne 0 ] || [ "$pipe_res2" -ne 0 ]; then
             log "Could not extract environment from binary!"
         else
-            echo '# Clear previous environment:' >> $out_script
-            FW_PRINTENV | sed 's/^\( *[^=]\+\)=\(.*\)$/\1=/' >> $out_script
-            if [ $? -ne 0 ]; then
+            echo '# Clear previous environment:' >> "$out_script"
+            pipe_res1=$({ { FW_PRINTENV; echo "$?" >&3; } \
+                          | sed 's/^\( *[^=]\{1,\}\)=\(.*\)$/\1=/' >> "$out_script"; } 3>&1)
+            pipe_res2="$?"
+            if [ "$pipe_res1" -ne 0 ] || [ "$pipe_res2" -ne 0 ]; then
                 log "Could not clear previous environment!"
             fi
 
-            echo '# Set new environment:' >> $out_script
-            CAT "${out_script}.new" >> $out_script
+            echo '# Set new environment:' >> "$out_script"
+            CAT "${out_script}.new" >> "$out_script"
             RM -f "${out_script}.new"
         fi
 
         # Handle 'bootloader.env.keepVars' section.
-        local keep_expr=$(echo "$SECONDARY_CUSTOM_METADATA" |
+        local keep_expr=$(printf '%s\n' "$SECONDARY_CUSTOM_METADATA" |
                           JQ -r '.bootloader.env.keepVars | join("\\|")' 2>/dev/null)
         if [ -n "$keep_expr" ]; then
-            echo '# Restore variables to be kept (handle "keepVars"):' >> $out_script
-            FW_PRINTENV | sed -n "s/^ *\(${keep_expr}\)=\(.*\)$/\1=\2/p" >> $out_script
+            echo '# Restore variables to be kept (handle "keepVars"):' >> "$out_script"
+            # Note: keep_expr uses '\|' (alternation in BRE) which is supported by GNU and busybox sed.
+            FW_PRINTENV | sed -n "s/^ *\(${keep_expr}\)=\(.*\)$/\1=\2/p" >> "$out_script"
         fi
     else
         log "Environment reset not requested through the metadata"
@@ -244,11 +261,11 @@ create_setenv_script_from_embedded() {
 
     # Handle 'bootloader.env.setVars' section.
     local set_vars_text=$(
-        echo "$SECONDARY_CUSTOM_METADATA" |
+        printf '%s\n' "$SECONDARY_CUSTOM_METADATA" |
         JQ -r '.bootloader.env.setVars | to_entries[] | "\(.key)=\(.value)"' 2>/dev/null)
-    if [ $? -eq 0 -a -n "$set_vars_text" ]; then
-        echo '# Set some variables (handle "setVars"):' >> $out_script
-        echo "$set_vars_text" >> $out_script
+    if [ $? -eq 0 ] && [ -n "$set_vars_text" ]; then
+        echo '# Set some variables (handle "setVars"):' >> "$out_script"
+        printf '%s\n' "$set_vars_text" >> "$out_script"
     fi
 
     return 0
@@ -261,18 +278,18 @@ update_uboot_vars() {
 
     # Handle environment reset; the only type supported at the moment is "embedded"
     # meaning that the environment to reset to is somewhere inside the u-boot binary.
-    local env_type=$(echo "$SECONDARY_CUSTOM_METADATA" |
+    local env_type=$(printf '%s\n' "$SECONDARY_CUSTOM_METADATA" |
                      JQ -r '.bootloader.env.type' 2>/dev/null)
-    if [ $? -eq 0 -a "$env_type" = "embedded" ]; then
+    if [ $? -eq 0 ] && [ "$env_type" = "embedded" ]; then
         create_setenv_script_from_embedded "${tmp_script}"
     else
         log "Metadata does not provide information about u-boot environment variables"
     fi
 
     # Handle the setting of the variables passed as parameter.
-    if [ "${#@}" -gt 0 ]; then
-        echo "# Set extra variables for update operation:" >> $tmp_script
-        printf "%s=%s\n" "$@" >> $tmp_script
+    if [ "$#" -gt 0 ]; then
+        echo "# Set extra variables for update operation:" >> "$tmp_script"
+        printf "%s=%s\n" "$@" >> "$tmp_script"
     fi
 
     # Execute temporary script.
@@ -288,7 +305,7 @@ update_uboot_vars() {
     # Get rid of the temporary script.
     RM -f "${tmp_script}"
 
-    return $setenv_res
+    return "$setenv_res"
 }
 
 do_install() {
@@ -333,8 +350,10 @@ do_install() {
     echo 0 >"/sys/class/block/${other_bootpart}/force_ro"
 
     # 3.2: Copy file into destination partition.
+    # Note: $dd_options_wr is intentionally unquoted (multiple options).
     # NOTE: Currently we use the default block size so that dd_options can be taken from image.json;
     #       writing speed does not seem to change much with the block size anyway.
+    # shellcheck disable=SC2086
     maybe_run DD $dd_options_wr \
               if="$SECONDARY_FIRMWARE_PATH" \
               of="/dev/${other_bootpart}" 2>/dev/null
@@ -349,12 +368,14 @@ do_install() {
 
     # 4: Verify data from partition.
     local fwsize=$(get_file_size "$SECONDARY_FIRMWARE_PATH")
+    # shellcheck disable=SC2086
     local part_sha256_=$(DD \
                          $dd_options_rd \
                          if="/dev/${other_bootpart}" \
                          iflag=count_bytes \
                          count="$fwsize" 2>/dev/null | SHA256SUM)
-    local part_sha256=$(echo "${part_sha256_}" | SED -Ene 's/^\s*([0-9a-f]{64})\s*.*$/\1/p')
+    local part_sha256=$(printf '%s\n' "${part_sha256_}" | SED -Ene 's/^[[:space:]]*([0-9a-f]{64})[[:space:]]*.*$/\1/p')
+    # Note: this is the exit code of 'local' (always 0); kept as in the original bash version.
     local dd_res2="$?"
     [ "$dd_res2" -eq 0 ] || die "Could not verify data in boot partition"
 
@@ -363,7 +384,7 @@ do_install() {
     elif [ "$part_sha256" = "$SECONDARY_FIRMWARE_SHA256" ]; then
         log "Partition data passed SHA-256 check"
     else
-        die "SHA-256 mismatch for data in partition (actual: ${part_sha256:0:12}..., exp.: ${SECONDARY_FIRMWARE_SHA256:0:12}...)"
+        die "SHA-256 mismatch for data in partition (actual: $(printf '%.12s' "$part_sha256")..., exp.: $(printf '%.12s' "$SECONDARY_FIRMWARE_SHA256")...)"
     fi
 
     # 5: Set u-boot environment variables.

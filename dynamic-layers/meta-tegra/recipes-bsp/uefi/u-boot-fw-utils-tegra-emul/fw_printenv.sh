@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 #
 # Emulates fw_printenv/fw_setenv for Torizon on NVIDIA Jetson platforms.
 #
@@ -19,32 +19,38 @@ BOOT_FLAGS_VAR="TorizonBootFlags"
 
 flags=$(efivar -n "${NVIDIA_VARS_GUID}-${BOOT_FLAGS_VAR}" -p | tail -n 1 | awk '{print $2}')
 flags=$(printf %d "0x${flags}")
-(( flags &= 3 )) # support 2 flags (bits 0 and 1) for the upgrade_available and rollback
+flags=$(( ${flags:-0} & 3 )) # support 2 flags (bits 0 and 1) for the upgrade_available and rollback
 
+# Return success if $1 is a non-empty string of decimal digits equal to 0 (string
+# check to avoid arithmetic overflow/octal issues; same result as the former
+# bash test '[[ "$1" =~ ^[0-9]+$ ]] && [[ "$1" -eq 0 ]]').
 is_zero() {
-	[[ -n "$1" ]] && [[ "$1" =~ ^[0-9]+$ ]] && [[ "$1" -eq 0 ]]
+	case "$1" in
+		''|*[!0]*) return 1 ;;
+	esac
+	return 0
 }
 
 is_zero_or_empty() {
-	[[ -z "$1" ]] || { [[ "$1" =~ ^[0-9]+$ ]] && [[ "$1" -eq 0 ]]; }
+	[ -z "$1" ] || is_zero "$1"
 }
 
 update_flags_from_assignment() {
-	local name="$1"
-	local value="$2"
+	name="$1"
+	value="$2"
 	case "$name" in
 		upgrade_available)
 			if is_zero_or_empty "$value"; then
-				(( flags &= ~1 ))
+				flags=$(( flags & ~1 ))
 			else
-				(( flags |= 1 ))
+				flags=$(( flags | 1 ))
 			fi
 			;;
 		rollback)
 			if is_zero_or_empty "$value"; then
-				(( flags &= ~2 ))
+				flags=$(( flags & ~2 ))
 			else
-				(( flags |= 2 ))
+				flags=$(( flags | 2 ))
 			fi
 			;;
 		bootcount)
@@ -55,27 +61,38 @@ update_flags_from_assignment() {
 	esac
 }
 
-if [[ "$app" == "fw_setenv" ]]; then
+update_flags_from_line() {
+	update_flags_from_assignment "$1" "$2"
+}
+
+if [ "$app" = "fw_setenv" ]; then
 	orig_flags=$flags
-	if [[ "$1" == "-s" ]] && [[ -n "$2" ]]; then
+	if [ "$1" = "-s" ] && [ -n "$2" ]; then
 		script="$2"
-		if [[ -r "$script" ]]; then
+		if [ -r "$script" ]; then
 			while IFS= read -r line; do
-				[[ -z "$line" || "$line" == \#* ]] && continue
-				read -r name value _ <<< "$line"
-				update_flags_from_assignment "$name" "$value"
+				case "$line" in
+					''|\#*) continue ;;
+				esac
+				# Split the line into name and (first word of the) value as
+				# "read -r name value _" would do (field splitting, no globbing).
+				set -f
+				# shellcheck disable=SC2086
+				update_flags_from_line $line
+				set +f
 			done < "$script"
 		fi
 	else
 		update_flags_from_assignment "$1" "$2"
 	fi
 
-	if [[ $flags -ne $orig_flags ]]; then
+	if [ "$flags" -ne "$orig_flags" ]; then
 		efivar_path="/sys/firmware/efi/efivars/${BOOT_FLAGS_VAR}-${NVIDIA_VARS_GUID}"
 		restore_immutable() { chattr +i "$efivar_path"; }
 		trap restore_immutable EXIT INT TERM
 		chattr -i "$efivar_path"
-		printf '%b' "\x07\x00\x00\x00\x0$(( flags & 3 ))" > "$efivar_path"
+		# EFI variable attributes (0x00000007) followed by the flags byte.
+		printf '\007\000\000\000%b' "\\000$(( flags & 3 ))" > "$efivar_path"
 		restore_immutable
 		trap - EXIT INT TERM
 	fi
@@ -92,8 +109,8 @@ print_var() {
 	esac
 }
 
-if [[ "$app" == "fw_printenv" ]]; then
-	if [[ $# -eq 0 ]]; then
+if [ "$app" = "fw_printenv" ]; then
+	if [ $# -eq 0 ]; then
 		print_var upgrade_available
 		print_var rollback
 	else
