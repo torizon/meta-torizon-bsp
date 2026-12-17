@@ -25,6 +25,8 @@ Signed-off-by: Matheus Rodrigues <matheus.rodrigues@toradex.com>
  upstream had taken the old ones). L4TConfiguration.dts's existing hunk
  (TorizonBootFlags variable and the Torizon default boot mode value)
  applied cleanly against the new base, no adjustment needed.]
+[matheus: moved PcdTorizonBootFlags from token 0x172 to 0x1FF:
+ edk2-nvidia r39.2.2 uses 0x172 for PcdTegraForceSiliconPlatform]
 ---
 diff --git a/Platform/NVIDIA/NVIDIA.common.dsc.inc b/Platform/NVIDIA/NVIDIA.common.dsc.inc
 index d863a1e1..89c24a6f 100644
@@ -518,7 +520,7 @@ index b39b53ab..5952941c 100644
 +#Torizon boot flags
 +  #1 << 0 - U-Boot's upgrade_available flag
 +  #1 << 1 - U-Boot's rollback flag
-+  gNVIDIATokenSpaceGuid.PcdTorizonBootFlags|0x00|UINT8|0x000000172
++  gNVIDIATokenSpaceGuid.PcdTorizonBootFlags|0x00|UINT8|0x000001FF
 +
  #SMBIOS Data
    #Type02 Data
