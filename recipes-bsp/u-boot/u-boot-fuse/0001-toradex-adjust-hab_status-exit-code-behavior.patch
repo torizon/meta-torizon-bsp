@@ -6,9 +6,10 @@ Subject: [PATCH] toradex: adjust hab_status exit code behavior
 Adjust exit code behavior to return a 1 if there are any HAB events.
 An exception is made for a known HAB event on i.MX6 SoCs.
 
-Upstream-Status: Inappropriate [Torizon OS specific]
+Upstream-Status: Inappropriate [Toradex specific]
 
 Signed-off-by: Jeremias Cordoba <jeremias.cordoba@toradex.com>
+Signed-off-by: Sergio Prado <sergio.prado@e-labworks.com>
 ---
  arch/arm/mach-imx/hab.c | 17 ++++++++++++++---
  1 file changed, 14 insertions(+), 3 deletions(-)
@@ -61,7 +62,7 @@ index 27e053ef701..91ff7c9dfe6 100644
  static int do_hab_status(struct cmd_tbl *cmdtp, int flag, int argc,
  			 char *const argv[])
  {
-+	int retval;
++	int retval = 0;
  #ifdef CONFIG_MX7ULP
  	if ((argc > 2)) {
  		cmd_usage(cmdtp);
@@ -80,3 +81,4 @@ index 27e053ef701..91ff7c9dfe6 100644
  static ulong get_image_ivt_offset(ulong img_addr)
 -- 
 2.34.1
+
