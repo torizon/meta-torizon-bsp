@@ -1,14 +1,16 @@
 From 2e6f06e945971661d9d9bd3edc01317132041eba Mon Sep 17 00:00:00 2001
 From: Jeremias Cordoba <js.cordoba8321@gmail.com>
 Date: Wed, 20 Nov 2024 16:16:24 -0800
-Subject: [PATCH] toradex: adjust ahab_status exit code behavior
+Subject: [PATCH] toradex: adjust ahab_status exit code behavior on SECO
+ based SoCs
 
 Adjust exit code behavior to return a 1 if there are any
 SECO events.
 
-Upstream-Status: Inappropriate [Torizon OS specific]
+Upstream-Status: Inappropriate [Toradex specific]
 
 Signed-off-by: Jeremias Cordoba <jeremias.cordoba@toradex.com>
+Signed-off-by: Sergio Prado <sergio.prado@e-labworks.com>
 ---
  arch/arm/mach-imx/imx8/ahab.c | 7 +++++--
  1 file changed, 5 insertions(+), 2 deletions(-)
@@ -42,3 +44,4 @@ index eb3916a7229..800b6d5b554 100644
  int ahab_close(void)
 -- 
 2.34.1
+
