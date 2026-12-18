@@ -28,16 +28,16 @@ tdx_set_builddir "${1:-}" "${DISTRO}" || return 1
 tdx_setup_path
 tdx_setup_bb_env_passthrough
 
+# Seeded if missing, the user owns them from then on
+tdx_conf_from_template local.conf bblayers.conf
+
 # Early-return if MACHINE/DISTRO/EULA/script-checksum are all unchanged.
 tdx_native_conf_is_current ACCEPT_FSL_EULA && return 0
 
 tdx_write_checksum "${_TDX_SCRIPTS}/lib/setup-devices/setup-environment-toradex"
 
-tdx_conf_from_template local.conf
-# bblayers.conf is always regenerated fresh (unlike local.conf, which is only
-# seeded once)
-cp "${_TDX_SCRIPTS}/../conf/template/bblayers.conf" conf/bblayers.conf
-sed -i "s|@OEROOT@|${_TDX_OEROOT}|g" conf/bblayers.conf
+# Keep OEROOT pointing at this tree if the workspace was moved
+sed -i "s|^OEROOT := .*|OEROOT := \"${_TDX_OEROOT}\"|" conf/bblayers.conf
 
 ln -sf "${_TDX_MANIFESTS}/README.md" README.md
 ln -sf "${_TDX_MANIFESTS}" "${_TDX_OEROOT}/layers/"
