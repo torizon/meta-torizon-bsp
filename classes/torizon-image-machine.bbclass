@@ -93,16 +93,8 @@ CORE_IMAGE_BASE_INSTALL:append:aquila-am69 = " \
 #"
 
 CORE_IMAGE_BASE_INSTALL:append:mx95-nxp-bsp = " \
-    ${@bb.utils.contains("DISTROOVERRIDES", "common-torizon-distro", "mali-imx", "",d)} \
+    mali-imx \
     ${@bb.utils.contains("BBFILE_COLLECTIONS", "imx-machine-learning", "neutron", "",d)} \
-"
-
-CORE_IMAGE_BASE_INSTALL:append:verdin-imx95 = " \
-    mali-imx \
-"
-
-CORE_IMAGE_BASE_INSTALL:append:toradex-smarc-imx95 = " \
-    mali-imx \
 "
 
 # Userspace driver stack for the Arm Ethos-U microNPU integrated in the

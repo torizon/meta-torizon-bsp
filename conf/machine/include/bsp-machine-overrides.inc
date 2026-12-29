@@ -17,8 +17,7 @@ IMX_DEFAULT_BSP = "${@'mainline' if (d.getVar('TDX_BSP_VARIANT') or '').startswi
 IMAGE_BOOT_FILES_REMOVE:append:apalis-imx8 = " hdmitxfw.bin dpfw.bin"
 IMAGE_CLASSES:append = " torizon-image-machine"
 
-DISTRO_FEATURES_REMOVE:remove:verdin-imx95 = "vulkan"
-DISTRO_FEATURES_REMOVE:remove:toradex-smarc-imx95 = "vulkan"
+DISTRO_FEATURES_REMOVE:remove:mx95-nxp-bsp = "vulkan"
 DISTRO_FEATURES_REMOVE:append:imx-generic-bsp = " opengl"
 
 # No need for x11 even for native
