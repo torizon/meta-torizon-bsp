@@ -216,8 +216,8 @@ addtask deploy after do_install before do_build
 
 PROVIDES += "u-boot-default-script"
 
-TDX_AMEND_BOOT_SCRIPT:torizon-distro = "0"
-TDX_AMEND_BOOT_SCRIPT:common-distro = "0"
+TDX_UBOOT_HARDENING_AMEND_BOOT_SCRIPT:torizon-distro = "0"
+TDX_UBOOT_HARDENING_AMEND_BOOT_SCRIPT:common-distro = "0"
 
 PACKAGES = "ostree-uboot-env"
 FILES:ostree-uboot-env = "${libdir}/ostree-boot/uEnv.txt"
