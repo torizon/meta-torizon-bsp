@@ -10,8 +10,15 @@ of the Toradex team or an external contributor.
 - Create a development branch in your fork.
 - Make and commit your changes on the development branch.
 - Open a pull request against the repository's default branch.
-- When the default branch is not `master`, open a second pull request against
-  `master` unless the change does not apply there.
+- A pull request against `wrynose-8.x.y` needs one of these labels:
+  - `backport-to-master`: after the merge, a workflow tries to open a pull
+    request against `master`. If there are conflicts, it is opened as a
+    draft, to be finished by someone with write access. If it cannot be
+    opened, the workflow leaves a comment, and the backport has to be done
+    by hand.
+  - `no-backport-to-master`: `master` does not need the change.
+
+  If you cannot add labels, a maintainer adds one for you.
 
 Reviewers are automatically assigned based on the
 [`docs/CODEOWNERS`](./CODEOWNERS) file.

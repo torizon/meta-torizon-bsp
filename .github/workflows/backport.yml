@@ -23,5 +23,10 @@ jobs:
         with:
           label_pattern: '^backport-to-(?<target>[^ ]+)$'
           add_author_as_assignee: true
-          conflict_resolution: draft_commit_conflicts
+          # On a conflict, open a draft PR with the conflict committed. This is not
+          # a top-level input: outside of "experimental" it is ignored.
+          experimental: >
+            {
+              "conflict_resolution": "draft_commit_conflicts"
+            }
           # target branch is inferred from the label, e.g. backport-to-master → master
