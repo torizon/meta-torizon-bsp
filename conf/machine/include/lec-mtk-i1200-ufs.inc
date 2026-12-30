@@ -39,6 +39,6 @@ EXTRA_IMAGEDEPENDS:append = " genio2img-tools"
 # only the kernel recipe declares PACKAGES_DYNAMIC for kernel-module-*.
 IMAGE_INSTALL:append = " rtw88"
 
-# Socket-tied naming for USB wireless interfaces (dynamic-layers/meta-adlink-mtk);
+# Socket-tied naming for USB wireless interfaces (dynamic-recipes/meta-adlink-mtk);
 # the name must be fixed to the SMARC socket, identical on every unit.
 IMAGE_INSTALL:append = " usb-wifi-naming"

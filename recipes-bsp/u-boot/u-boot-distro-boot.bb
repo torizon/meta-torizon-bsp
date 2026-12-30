@@ -1,8 +1,12 @@
 DESCRIPTION = "Boot script for launching images with U-Boot distro boot"
+# meta-toradex-bsp-common has a recipe with the same name and version,
+# and bitbake has no layer priorities anymore to pick ours.
+DEFAULT_PREFERENCE = "1"
+
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COREBASE}/meta/COPYING.MIT;md5=3da9cfbcb788c80a0384361b4de20420"
 
-INHIBIT_DEFAULT_DEPS = "1"
+INHIBIT_DEFAULT_DEPS = True
 DEPENDS = "u-boot-mkimage-native"
 
 SRC_URI = "\

@@ -9,8 +9,8 @@ S = "${UNPACKDIR}"
 
 inherit deploy
 
-do_configure[noexec] = "1"
-do_compile[noexec] = "1"
+do_configure[noexec] = True
+do_compile[noexec] = True
 
 SYNAIMG_DEPLOY = "${DEPLOYDIR}/${BPN}"
 

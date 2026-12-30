@@ -21,8 +21,8 @@ S = "${UNPACKDIR}"
 
 inherit deploy
 
-do_configure[noexec] = "1"
-do_compile[noexec] = "1"
+do_configure[noexec] = True
+do_compile[noexec] = True
 
 # Host-side tools: deploy as one archive beside the flashing artifacts (not
 # into the rootfs), so it travels with the image as a single file to hand off.

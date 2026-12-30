@@ -12,7 +12,7 @@ SRCREV:use-head-next = "${AUTOREV}"
 
 inherit deploy
 
-do_configure[noexec] = "1"
+do_configure[noexec] = True
 
 do_compile() {
     cd ${S}

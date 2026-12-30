@@ -12,7 +12,7 @@ SRCREV:use-head-next = "${AUTOREV}"
 
 inherit deploy python3native nopackages
 
-do_configure[noexec] = "1"
+do_configure[noexec] = True
 
 SCRIPTS = "tegra2img img2tegra"
 
@@ -34,4 +34,4 @@ do_deploy() {
 addtask deploy before do_build after do_compile
 
 COMPATIBLE_MACHINE = "(tegra)"
-INHIBIT_DEFAULT_DEPS = "1"
+INHIBIT_DEFAULT_DEPS = True

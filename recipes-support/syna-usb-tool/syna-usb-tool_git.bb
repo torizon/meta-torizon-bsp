@@ -15,8 +15,8 @@ SRC_URI[luna-tarball.sha256sum] = "c1879d14f9ede4eceb387acb538e031103ecf2cbf41d8
 
 inherit deploy
 
-do_configure[noexec] = "1"
-do_compile[noexec] = "1"
+do_configure[noexec] = True
+do_compile[noexec] = True
 
 SYNAIMG_DEPLOY = "${DEPLOYDIR}/${BPN}"
 

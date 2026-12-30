@@ -20,7 +20,7 @@ recipe.
 | Images and initramfs | Base image recipes and common image composition | Machine-specific image and initramfs appends, kernel modules, firmware, and boot artifacts |
 | OTA / SOTA | Common update recipes, clients, and configuration | Machine- and vendor-specific update appends, bootloader integration, and secondary configuration |
 | Containers and OS userland | Common runtime policy and recipes for containers, networking, system services, and utilities | Machine- or SoC-specific appends to shared recipes where hardware behavior affects the runtime |
-| Hardware integration | Interfaces and policy consumed by supported machines | Machine configuration, vendor `dynamic-layers/`, bootloader and kernel metadata, and vendor tools |
+| Hardware integration | Interfaces and policy consumed by supported machines | Machine configuration, vendor `dynamic-recipes/`, bootloader and kernel metadata, and vendor tools |
 | Build support | Image targets consumed by the build | `setup-environment`, build templates, WIC layouts, and machine-specific build guides |
 
 > **Rule of thumb:** If it decides *what Torizon OS is*, it's in

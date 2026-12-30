@@ -3,7 +3,7 @@
 # "embedded" target (a signed boot script reading a raw "kernel" partition);
 # Torizon has no such partition, so revert it and let distro_bootcmd scan storage
 # for the bootable rootfs and source /boot.scr. meta-torizon-bsp's higher
-# BBFILE_PRIORITY means this patch lands after the vendor's and cleanly reverts it.
+# Layer ordering means this patch lands after the vendor's and cleanly reverts it.
 FILESEXTRAPATHS:prepend:lec-mtk1200 := "${THISDIR}/${PN}/lec-mtk1200:"
 
 SRC_URI:append:lec-mtk1200 = " file://0001-torizon-restore-distro-boot_targets.patch"

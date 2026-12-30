@@ -19,7 +19,7 @@ PACKAGE_ARCH = "${MACHINE_ARCH}"
 # Module-level override token, shared by the UFS and QSPI machines; the .link
 # files encode module wiring, which is valid on either.
 COMPATIBLE_MACHINE = "^lec-mtk1200$"
-INHIBIT_DEFAULT_DEPS = "1"
+INHIBIT_DEFAULT_DEPS = True
 
 # nonarch_libdir, not systemd's own rootlibexecdir, which that recipe defines
 # locally and is unset everywhere else.
